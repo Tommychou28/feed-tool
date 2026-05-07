@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>飼料產線診斷工具 | 正同開發</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@300;400;500;600&display=swap');
+:root{--green:#1a6b4a;--green-light:#e8f5ee;--green-mid:#2d9b6b;--amber:#c8760a;--amber-light:#fdf3e3;--red:#c0392b;--red-light:#fdecea;--blue:#1a5fa0;--blue-light:#e8f1fb;--ink:#1a1a18;--ink-mid:#4a4a44;--ink-soft:#8a8a80;--paper:#fafaf7;--paper-warm:#f5f3ee;--border:#e0ddd5;--white:#ffffff}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:'DM Sans',sans-serif;background:var(--paper);color:var(--ink);min-height:100vh}
+.app{max-width:480px;margin:0 auto;min-height:100vh;background:var(--white)}
+.progress-track{height:3px;background:var(--border);position:sticky;top:0;z-index:100}
+.progress-fill{height:100%;background:var(--green);transition:width .5s ease}
+.header-bar{display:flex;justify-content:space-between;align-items:center;padding:14px 20px 0}
+.brand{font-size:11px;font-weight:600;letter-spacing:.08em;color:var(--green);text-transform:uppercase}
+.step-chip{font-size:11px;color:var(--ink-soft);background:var(--paper-warm);padding:4px 10px;border-radius:20px;border:1px solid var(--border)}
+.screen{padding:24px 20px 40px;animation:fadeUp .3s ease both}
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+.lang-wrap{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 20px}
+.lang-logo{font-family:'DM Serif Display',serif;font-size:28px;color:var(--ink);margin-bottom:6px;text-align:center}
+.lang-sub{font-size:13px;color:var(--ink-soft);margin-bottom:40px;text-align:center}
+.lang-btns{display:flex;gap:12px}
+.lang-btn{padding:14px 32px;border-radius:4px;border:1.5px solid var(--border);background:var(--white);font-family:'DM Sans',sans-serif;font-size:15px;font-weight:500;cursor:pointer;transition:all .2s;color:var(--ink)}
+.lang-btn:hover{border-color:var(--green);color:var(--green);background:var(--green-light)}
+.section-eyebrow{font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--green);margin-bottom:8px}
+.section-title{font-family:'DM Serif Display',serif;font-size:26px;line-height:1.25;color:var(--ink);margin-bottom:6px}
+.section-sub{font-size:13px;color:var(--ink-soft);line-height:1.6;margin-bottom:24px}
+.animal-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:24px}
+.animal-card{border:1.5px solid var(--border);border-radius:10px;padding:16px 8px 12px;cursor:pointer;text-align:center;transition:all .2s;background:var(--white)}
+.animal-card:hover{border-color:var(--green);background:var(--green-light)}
+.animal-card.selected{border-color:var(--green);background:var(--green-light);box-shadow:0 0 0 3px rgba(26,107,74,.12)}
+.animal-icon{font-size:30px;display:block;margin-bottom:6px}
+.animal-name{font-size:12px;font-weight:600;color:var(--ink)}
+.animal-type{font-size:10px;color:var(--ink-soft);margin-top:2px}
+.vol-group{background:var(--paper-warm);border:1px solid var(--border);border-radius:12px;padding:20px;margin-bottom:24px}
+.vol-label{font-size:13px;font-weight:500;color:var(--ink-mid);margin-bottom:12px}
+.vol-input-row{display:flex;align-items:center;gap:10px}
+.vol-input{flex:1;height:48px;border:1.5px solid var(--border);border-radius:8px;padding:0 16px;font-size:20px;font-weight:600;color:var(--ink);background:var(--white);font-family:'DM Sans',sans-serif;outline:none;transition:border-color .2s}
+.vol-input:focus{border-color:var(--green)}
+.vol-unit{font-size:14px;color:var(--ink-soft);font-weight:500;white-space:nowrap}
+.vol-hint{font-size:11px;color:var(--ink-soft);margin-top:8px}
+.step-node-label{display:flex;align-items:center;gap:8px;margin-bottom:16px}
+.node-num{width:28px;height:28px;border-radius:50%;background:var(--green);color:#fff;font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.node-name{font-size:12px;color:var(--ink-soft);font-weight:500}
+.options-list{display:flex;flex-direction:column;gap:10px;margin-bottom:20px}
+.option-card{border:1.5px solid var(--border);border-radius:12px;padding:16px;cursor:pointer;transition:all .2s;background:var(--white);position:relative}
+.option-card:hover{border-color:var(--ink-mid);background:var(--paper-warm)}
+.option-card.selected{border-color:var(--ink);background:var(--paper-warm)}
+.option-card.selected::after{content:'✓';position:absolute;right:14px;top:14px;width:20px;height:20px;background:var(--ink);color:#fff;border-radius:50%;font-size:11px;display:flex;align-items:center;justify-content:center;font-weight:700}
+.option-title{font-size:14px;font-weight:600;color:var(--ink);margin-bottom:3px;padding-right:28px}
+.option-desc{font-size:12px;color:var(--ink-soft);line-height:1.5}
+
+/* ── GAIN BADGE on option A ── */
+.gain-badge{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:20px;margin-top:6px;background:var(--green-light);color:var(--green);border:1px solid #8fd4b5}
+
+/* ── LOSS TYPE TAG ── */
+.loss-type-tag{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:600;padding:2px 8px;border-radius:20px;margin-right:4px;margin-bottom:6px}
+.lt-electric{background:#fff8e1;color:#856a00;border:1px solid #f0d060}
+.lt-downtime{background:#fdecea;color:#a02020;border:1px solid #f0a090}
+.lt-material{background:#e8f1fb;color:#1a5fa0;border:1px solid #90b8e8}
+.lt-labor{background:#f3eefa;color:#5a3a99;border:1px solid #c0a0e0}
+
+.feedback{border-radius:10px;padding:14px 16px;margin-bottom:16px;line-height:1.6}
+.feedback.warn{background:var(--red-light);border:1px solid #f0a99e}
+.feedback.warn .fb-title{font-size:13px;font-weight:600;color:var(--red);margin-bottom:6px}
+.feedback.ok{background:var(--green-light);border:1px solid #8fd4b5}
+.feedback.ok .fb-title{font-size:13px;font-weight:600;color:var(--green);margin-bottom:6px}
+.feedback p{font-size:12px;color:var(--ink-mid);margin-bottom:6px}
+
+/* ── COMPARISON ROW ── */
+.compare-row{display:flex;gap:8px;margin:8px 0}
+.compare-box{flex:1;border-radius:8px;padding:10px 12px;text-align:center}
+.compare-box.current{background:#fff3f3;border:1px solid #f0a090}
+.compare-box.upgraded{background:var(--green-light);border:1px solid #8fd4b5}
+.cb-label{font-size:10px;font-weight:600;margin-bottom:4px}
+.compare-box.current .cb-label{color:var(--red)}
+.compare-box.upgraded .cb-label{color:var(--green)}
+.cb-val{font-size:18px;font-weight:700;line-height:1}
+.compare-box.current .cb-val{color:var(--red)}
+.compare-box.upgraded .cb-val{color:var(--green)}
+.cb-unit{font-size:10px;color:var(--ink-soft);margin-top:2px}
+.compare-arrow{display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--green);flex-shrink:0;padding-top:16px}
+
+.loss-pill{display:inline-block;background:var(--red);color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:20px;margin:4px 0}
+.gain-pill{display:inline-block;background:var(--green);color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:20px;margin:4px 0}
+.device-tag{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;color:var(--green);background:var(--green-light);border:1px solid #8fd4b5;border-radius:20px;padding:4px 10px;margin-top:8px}
+.damage-visual{border-radius:10px;background:var(--paper-warm);border:1px solid var(--border);padding:12px 14px;margin-top:8px;font-size:11px;color:var(--ink-soft)}
+.damage-visual .dv-label{font-size:11px;font-weight:600;color:var(--ink-mid);margin-bottom:6px}
+.pellet-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px}
+.pellet{width:20px;height:20px;border-radius:50%;display:inline-block;border:1px solid rgba(0,0,0,.08)}
+.pellet.good{background:#5aad85}
+.pellet.cracked{background:#d4a84b;clip-path:polygon(0 0,100% 0,100% 60%,70% 100%,30% 100%,0 60%)}
+.pellet.moldy{background:#a0785a;border-color:#7a5535}
+.pellet.dissolved{background:#b0cce8;opacity:.5;border-radius:3px}
+.btn-primary{width:100%;height:52px;background:var(--green);color:#fff;font-family:'DM Sans',sans-serif;font-size:15px;font-weight:600;border:none;border-radius:8px;cursor:pointer;transition:opacity .2s,transform .1s;letter-spacing:.02em}
+.btn-primary:hover{opacity:.9}
+.btn-primary:active{transform:scale(.98)}
+.btn-primary:disabled{opacity:.35;cursor:default}
+.btn-ghost{width:100%;height:48px;background:transparent;color:var(--ink-soft);font-family:'DM Sans',sans-serif;font-size:14px;font-weight:500;border:1.5px solid var(--border);border-radius:8px;cursor:pointer;margin-top:10px;transition:all .2s}
+.btn-ghost:hover{border-color:var(--ink-mid);color:var(--ink)}
+.score-display{text-align:center;padding:32px 0 24px}
+.score-ring-wrap{position:relative;width:120px;height:120px;margin:0 auto 16px}
+.score-ring-wrap svg{transform:rotate(-90deg)}
+.score-number{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.score-num{font-family:'DM Serif Display',serif;font-size:38px;line-height:1}
+.score-lbl{font-size:10px;color:var(--ink-soft);margin-top:2px}
+.score-desc{font-size:14px;color:var(--ink-mid)}
+.result-section{margin-bottom:24px}
+.result-section-title{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-soft);margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+.issue-card{border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:8px;background:var(--white)}
+.issue-card.has-problem{border-left:3px solid var(--red)}
+.issue-card.no-problem{border-left:3px solid var(--green-mid)}
+.issue-row{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:4px}
+.issue-node{font-size:12px;font-weight:600;color:var(--ink)}
+.issue-status{font-size:11px;font-weight:600;padding:2px 8px;border-radius:20px;white-space:nowrap;flex-shrink:0}
+.issue-status.bad{background:var(--red-light);color:var(--red)}
+.issue-status.good{background:var(--green-light);color:var(--green)}
+.issue-detail{font-size:11px;color:var(--ink-soft);margin-top:2px}
+.issue-gain{font-size:12px;color:var(--green);font-weight:600;margin-top:4px}
+.issue-loss{font-size:12px;color:var(--red);font-weight:600;margin-top:4px}
+.issue-device{font-size:11px;color:var(--green);margin-top:3px}
+.total-box{border-radius:12px;padding:20px;text-align:center;margin-bottom:24px}
+.total-box.loss-box{background:var(--red-light);border:1px solid #f0a99e}
+.total-box.gain-box{background:var(--green-light);border:1px solid #8fd4b5}
+.tl-label{font-size:12px;color:var(--ink-soft);margin-bottom:6px}
+.tl-amount{font-family:'DM Serif Display',serif;font-size:36px;line-height:1}
+.loss-box .tl-amount{color:var(--red)}
+.gain-box .tl-amount{color:var(--green)}
+.tl-unit{font-size:13px;color:var(--ink-soft);margin-top:4px}
+.cta-box{background:var(--green);border-radius:14px;padding:24px 20px;color:#fff;margin-bottom:16px}
+.cta-title{font-family:'DM Serif Display',serif;font-size:22px;margin-bottom:6px;line-height:1.3}
+.cta-sub{font-size:13px;opacity:.85;line-height:1.5;margin-bottom:20px}
+.cta-form-field{width:100%;height:46px;border-radius:7px;border:none;padding:0 14px;font-family:'DM Sans',sans-serif;font-size:14px;color:var(--ink);margin-bottom:10px;background:rgba(255,255,255,.95);outline:none}
+.cta-form-field::placeholder{color:#aaa}
+.btn-cta{width:100%;height:50px;background:var(--amber);color:#fff;font-family:'DM Sans',sans-serif;font-size:15px;font-weight:700;border:none;border-radius:8px;cursor:pointer;transition:opacity .2s}
+.btn-cta:hover{opacity:.9}
+.privacy-note{font-size:10px;opacity:.65;margin-top:8px;text-align:center}
+.submitted-box{background:var(--green-light);border:1px solid #8fd4b5;border-radius:12px;padding:24px;text-align:center;margin-bottom:16px}
+.submitted-box .s-icon{font-size:40px;margin-bottom:10px}
+.submitted-box .s-title{font-size:18px;font-weight:700;color:var(--green);margin-bottom:6px}
+.submitted-box .s-sub{font-size:13px;color:var(--ink-mid);line-height:1.5}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="progress-track"><div class="progress-fill" id="progFill" style="width:0%"></div></div>
+  <div id="root"></div>
+</div>
+<script>
+var SHEETS_URL = 'YOUR_GOOGLE_APPS_SCRIPT_URL_HERE';
+
+var T = {
+  zh:{
+    brand:'正同開發',
+    step1Eye:'步驟 1 / 3',step1Title:'你飼養的是哪種動物？',step1Sub:'我們將根據你的選擇，模擬最符合需求的飼料生產流程。',
+    step2Eye:'步驟 2 / 3',step2Title:'你的飼料廠每日產量是多少？',step2Sub:'產量數據將用於計算各節點的升級效益。',
+    tonPerDay:'噸 / 天',volHint:'請輸入整數，例如：50',
+    next:'下一步 →',startSim:'開始診斷 →',seeResult:'查看診斷報告 →',
+    restart:'重新診斷',back:'← 返回',
+    nodeQ:'你目前使用的方式是？',
+    nextNode:'下一個節點 →',
+    resultEye:'診斷結果',resultTitle:'你的產線診斷報告',scoreLabel:'分',
+    potentialGainLabel:'升級後估計年度可增加利潤',gainUnit:'萬元 / 年（新台幣估算）',
+    currentLossLabel:'目前估計年度損耗成本',lossUnit:'萬元 / 年（新台幣估算）',
+    issuesTitle:'各節點分析',
+    ctaTitle:'讓正同顧問幫你找出解法',
+    ctaSub:'填寫以下資料，現場優先安排 30 分鐘免費諮詢。您的資料僅供正同開發諮詢服務使用。',
+    namePh:'姓名',companyPh:'公司名稱',phonePh:'聯絡電話 / WhatsApp',
+    submit:'預約現場諮詢',
+    submittedTitle:'已收到您的預約申請！',
+    submittedSub:'正同顧問將在展覽期間主動與您聯繫，安排諮詢時段。感謝您的參與。',
+    privacy:'個人資料僅用於正同開發諮詢服務，不作其他用途',
+    statusOk:'運作良好',statusBad:'有改善空間',
+    animals:['魚蝦','豬','雞','牛','狗','貓'],
+    animalTypes:['水產 / 養殖','畜牧','家禽','反芻牲畜','寵物','寵物'],
+    animalIcons:['🦐','🐷','🐔','🐄','🐕','🐈'],
+    scoreGood:'產線效率良好，仍有進一步優化空間',
+    scoreMid:'多個節點具備明顯升級效益',
+    scoreBad:'產線有顯著改善潛力，升級回收期短',
+    goodFb:'此節點目前運作良好',
+    goodFbDesc:'你的設備選擇符合現代化標準，此節點損耗風險低。',
+    badFbTitle:'此節點升級效益：',
+    currentLabel:'目前做法',upgradedLabel:'升級後',
+    damageDissolved:'遇水崩解的顆粒',damageCracked:'龜裂破碎的顆粒',damageMoldy:'黴變變色的顆粒',
+    damageLabel:'目前可能的飼料品質問題：',
+    ltElectric:'電費',ltDowntime:'停工',ltMaterial:'原料損耗',ltLabor:'人力',
+    gainPrefix:'升級可多賺',lossPrefix:'目前年損耗約',
+    perYear:'/ 年'
+  },
+  en:{
+    brand:'AgriAsia DC',
+    step1Eye:'Step 1 / 3',step1Title:'What animal do you produce feed for?',step1Sub:'We will simulate the process most relevant to your needs.',
+    step2Eye:'Step 2 / 3',step2Title:'Daily feed production volume?',step2Sub:'Used to calculate the upgrade benefit at each node.',
+    tonPerDay:'tons / day',volHint:'Enter a whole number, e.g. 50',
+    next:'Next →',startSim:'Start Diagnosis →',seeResult:'View Report →',
+    restart:'Restart',back:'← Back',
+    nodeQ:'Which approach does your plant currently use?',
+    nextNode:'Next Node →',
+    resultEye:'Diagnosis Complete',resultTitle:'Your Production Line Report',scoreLabel:'pts',
+    potentialGainLabel:'Estimated Annual Profit Gain After Upgrade',gainUnit:'USD / year (estimated)',
+    currentLossLabel:'Estimated Annual Current Cost Losses',lossUnit:'USD / year (estimated)',
+    issuesTitle:'Node Analysis',
+    ctaTitle:'Let AgriAsia DC find the solution',
+    ctaSub:'Fill in your details for a priority 30-min free consultation at the show.',
+    namePh:'Name',companyPh:'Company',phonePh:'Phone / WhatsApp',
+    submit:'Book Consultation',
+    submittedTitle:'Booking Received!',
+    submittedSub:'Our consultant will contact you during the exhibition to schedule your session.',
+    privacy:'Personal data used only for AgriAsia DC consulting purposes',
+    statusOk:'Performing Well',statusBad:'Upgrade Opportunity',
+    animals:['Fish & Shrimp','Swine','Poultry','Cattle','Dog','Cat'],
+    animalTypes:['Aquaculture','Livestock','Poultry','Ruminant','Pet','Pet'],
+    animalIcons:['🦐','🐷','🐔','🐄','🐕','🐈'],
+    scoreGood:'Good baseline — further optimization possible',
+    scoreMid:'Multiple nodes have clear upgrade benefits',
+    scoreBad:'Significant improvement potential — fast ROI',
+    goodFb:'This node is performing well',
+    goodFbDesc:'Your equipment choice meets modern standards. Low loss risk at this node.',
+    badFbTitle:'Upgrade Benefit at This Node:',
+    currentLabel:'Current',upgradedLabel:'After Upgrade',
+    damageDissolved:'Dissolved pellets in water',damageCracked:'Cracked & broken pellets',damageMoldy:'Mold-discolored pellets',
+    damageLabel:'Current pellet quality issues:',
+    ltElectric:'Power',ltDowntime:'Downtime',ltMaterial:'Material Loss',ltLabor:'Labor',
+    gainPrefix:'Upgrade gains',lossPrefix:'Current annual loss',
+    perYear:'/ yr'
+  }
+};
+
+var animalKeys = ['fish_shrimp','swine','poultry','cattle','dog','cat'];
+
+function getPrice(animal, isZh) {
+  var m = {fish_shrimp:isZh?35000:1050,swine:isZh?18000:540,poultry:isZh?16000:480,cattle:isZh?14000:420,dog:isZh?60000:1800,cat:isZh?65000:1950};
+  return m[animal]||20000;
+}
+
+function fmt(val, isZh) {
+  if (isZh) return (val/10000).toFixed(1);
+  return (val/1000).toFixed(1)+'k';
+}
+
+// lossTypes: array of 'electric','downtime','material','labor'
+function getNodes(animal, lang) {
+  var isZh = lang==='zh';
+  var price = getPrice(animal, isZh);
+  function l(zh,en){return isZh?zh:en;}
+
+  // ── node definitions ──
+  var allNodes = {
+    receive:{
+      id:'receive',
+      name:l('收料入倉','Raw Material Receiving'),
+      lossTypes:['material','labor'],
+      optA:{
+        title:l('自動輸送帶 + 計量系統','Automated conveyor + metering'),
+        desc:l('到貨自動送入指定料倉，批次記錄完整','Auto-routing to silos with full batch records'),
+        gainPct:2,gainType:l('減少入料短秤損失','Reduce weighing errors')
+      },
+      optB:{
+        title:l('人工卸料 + 手動記帳','Manual unloading + handwritten records'),
+        desc:l('靠人力搬運，手工磅秤計重，無批次追蹤','Manual handling, no batch tracking')
+      },
+      pain:l('人工卸料秤重誤差約 1–3%，每次入料都有短少。無批次追蹤，原料出問題難以溯源，損失往往在發現時已擴大。',
+        'Manual weighing errors of 1–3% per delivery. Without batch tracking, contamination cannot be traced until losses multiply.'),
+      damageType:'dissolved',
+      device:l('自動化輸送與計量系統','Automated Conveyor & Metering System'),
+      lossRate:0.02,
+      // compare values: current vs upgraded (unit label, current val fn, upgrade val fn)
+      compareUnit:l('%秤重誤差','% weighing error'),
+      currentVal:function(){return '1–3'},
+      upgradeVal:function(){return '<0.5'},
+    },
+    storage:{
+      id:'storage',
+      name:l('原料儲存與出料','Silo Storage & Reclaim'),
+      lossTypes:['downtime','material'],
+      optA:{
+        title:l('自動掃倉 + 振動出料','Auto reclaimer + vibrating floor'),
+        desc:l('倉底零殘留，先進先出自動控制','Zero bottom residue, automated FIFO'),
+        gainPct:3,gainType:l('消除架橋停工損失','Eliminate bridging downtime')
+      },
+      optB:{
+        title:l('重力自然出料（無清倉設備）','Gravity discharge only'),
+        desc:l('依靠重力自然下料，底部常見架橋堵塞','Gravity flow only; bridging blockages common')
+      },
+      pain:l('倉底架橋堵塞，每月停工 1–2 次，每次 4–8 小時。殘料結塊發霉後混入下批原料，品質風險極高。',
+        'Bridging blockages 1–2x/month, 4–8 hrs each. Caked residue contaminates subsequent batches.'),
+      damageType:'moldy',
+      device:l('掃倉機 Reclaimer｜LAIDIG / 振動清倉系統｜Vibrafloor','Reclaimer｜LAIDIG / Vibrating Floor｜Vibrafloor'),
+      lossRate:0.04,
+      compareUnit:l('次停工 / 月','downtime stops/mo'),
+      currentVal:function(){return '1–2'},
+      upgradeVal:function(){return '≈0'},
+    },
+    grind:{
+      id:'grind',
+      name:l('研磨 / 粉碎','Grinding / Milling'),
+      lossTypes:['electric','material'],
+      optA:{
+        title:l('精細研磨，粒徑符合規格','Fine milling to spec'),
+        desc:l(animal==='fish_shrimp'?'< 250µm，水中穩定，黏結力強':animal==='dog'||animal==='cat'?'< 400µm，易消化':'< 500µm，均勻混合','Particle size matched to animal spec'),
+        gainPct:animal==='fish_shrimp'?28:10,
+        gainType:l('降低溶失 / 提升飼料轉化率','Reduce fines loss & improve FCR')
+      },
+      optB:{
+        title:l('粗研磨或沿用舊有粉碎機','Coarse grind or aging hammer mill'),
+        desc:l('粒徑過粗，電耗高，篩網更換頻繁','Oversized particles, high power, frequent screens')
+      },
+      pain:l(animal==='fish_shrimp'?'粒徑不達標，魚蝦飼料入水後 10 分鐘即崩解，溶失率 25–35%。舊式粉碎機電耗比新型高 20–35%。':'粒徑過粗導致後段製粒黏結力不足，良率下降。舊式粉碎機電耗比新型高 20–35%。',
+        animal==='fish_shrimp'?'Aquafeed dissolves in 10 min, 25–35% loss rate. Aging mills use 20–35% more power.':'Coarse particles reduce pellet binding and yield. Aging mills use 20–35% more power.'),
+      damageType:animal==='fish_shrimp'?'dissolved':'cracked',
+      device:l('精細研磨系統','Fine Grinding System'),
+      lossRate:animal==='fish_shrimp'?0.28:0.10,
+      compareUnit:l('kWh / 噸（電耗）','kWh / ton (power)'),
+      currentVal:function(){return '28–35'},
+      upgradeVal:function(){return '18–22'},
+    },
+    mix:{
+      id:'mix',
+      name:l('配料混合與調質','Batching, Mixing & Conditioning'),
+      lossTypes:['material','electric'],
+      optA:{
+        title:l('自動批次配料 + 蒸汽調質','Automated batching + steam conditioning'),
+        desc:l('配方誤差 < 0.5%，澱粉充分糊化','Formula error <0.5%, full gelatinization'),
+        gainPct:4,gainType:l('提升製粒良率，減少配方偏差','Improve pellet yield, reduce formula drift')
+      },
+      optB:{
+        title:l('人工稱量 + 無蒸汽或低溫調質','Manual weighing + minimal conditioning'),
+        desc:l('配料誤差大，調質不足糊化率低','High error rate, insufficient gelatinization')
+      },
+      pain:l('人工配料每批誤差約 1–2%，長期造成配方不穩。調質不足時澱粉糊化率 < 60%，顆粒結構鬆散，良率明顯下降。',
+        'Manual batching 1–2% error/batch, causing formulation drift. Conditioning below 60% gelatinization yields fragile pellets.'),
+      damageType:'cracked',
+      device:l('膨化機 Expander｜AMANDUS KAHL','Expander｜AMANDUS KAHL'),
+      lossRate:0.04,
+      compareUnit:l('%澱粉糊化率','% gelatinization'),
+      currentVal:function(){return '<60'},
+      upgradeVal:function(){return '>85'},
+    },
+    pellet:{
+      id:'pellet',
+      name:l('製粒成形','Pelleting'),
+      lossTypes:['electric','material'],
+      optA:{
+        title:l('適合本動物規格的製粒機與模孔','Pellet mill & die matched to spec'),
+        desc:l(animal==='fish_shrimp'?'平模 1.5–2.5mm':animal==='dog'||animal==='cat'?'膨化 3–8mm':'環模 3–6mm',
+          animal==='fish_shrimp'?'Flat die 1.5–2.5mm':animal==='dog'||animal==='cat'?'Extruded 3–8mm':'Ring die 3–6mm'),
+        gainPct:6,gainType:l('降低粉末率 + 節省電費','Reduce fines + save power')
+      },
+      optB:{
+        title:l('沿用舊設備或不適合規格的模孔','Legacy or mismatched die spec'),
+        desc:l('顆粒規格不符，硬度不達標，粉末比例高','Wrong spec, low hardness, high fines')
+      },
+      pain:l(animal==='fish_shrimp'?'蝦無法採食大顆粒，飼料沉底腐化，水質惡化。電耗超標 15–25%，模具磨損加速。':'顆粒不均，動物挑料，飼料轉化率下降。15年以上老設備能耗比新型高 30–40%。',
+        animal==='fish_shrimp'?'Shrimp cannot eat oversized pellets; feed sinks and rots. Power overrun 15–25%, accelerated die wear.':'Non-uniform pellets cause sorting. Machines over 15 years use 30–40% more energy.'),
+      damageType:'cracked',
+      device:l('平模造粒機 Pellet Mill｜AMANDUS KAHL','Pellet Mill｜AMANDUS KAHL'),
+      lossRate:0.06,
+      compareUnit:l('kWh / 噸（電耗）','kWh / ton (power)'),
+      currentVal:function(){return '35–45'},
+      upgradeVal:function(){return '22–28'},
+    },
+    dry:{
+      id:'dry',
+      name:l('乾燥冷卻','Drying & Cooling'),
+      lossTypes:['electric','material'],
+      optA:{
+        title:l('熱風乾燥機 + 逆流冷卻器','Belt dryer + counterflow cooler'),
+        desc:l('水分均勻降至 11–12%，顆粒不裂','Uniform moisture 11–12%, no cracking'),
+        gainPct:5,gainType:l('消除黴變報廢損失，降低熱能浪費','Eliminate mold loss, reduce heat waste')
+      },
+      optB:{
+        title:l('自然風乾或舊式滾筒乾燥','Air drying or aging rotary drum'),
+        desc:l('乾燥不均，部分顆粒水分殘留 > 15%','Uneven drying, some pellets >15% moisture')
+      },
+      pain:l('水分不均是黴菌主要來源。水分 > 13% 的顆粒 2 週內發霉，整批報廢。高溫急速乾燥造成表面龜裂，粉末率升高 8–12%。乾燥是整條產線能耗最高的節點。',
+        'Moisture unevenness causes mold. >13% moisture batches mold within 2 weeks, requiring full disposal. Rapid drying raises fines 8–12%. Drying is the highest energy node on the line.'),
+      damageType:'moldy',
+      device:l('乾燥機 AST Dryer｜Scott Equipment','AST Dryer｜Scott Equipment'),
+      lossRate:0.05,
+      compareUnit:l('kcal / kg（熱耗）','kcal / kg (heat)'),
+      currentVal:function(){return '650–900'},
+      upgradeVal:function(){return '380–480'},
+    },
+    pack:{
+      id:'pack',
+      name:l('包裝出貨','Packaging & Dispatch'),
+      lossTypes:['material','labor'],
+      optA:{
+        title:l('自動計量包裝線 + 金屬檢測','Auto weighing + metal detection'),
+        desc:l('誤差 ± 0.2%，符合出口規格','±0.2% accuracy, meets export spec'),
+        gainPct:2,gainType:l('消除超裝損失，符合出口品管','Eliminate overfill, meet export QC')
+      },
+      optB:{
+        title:l('人工裝袋 + 手動縫合','Manual bagging + manual sewing'),
+        desc:l('每袋誤差 ± 1–3%，速度慢，無金屬檢測','±1–3% per bag, slow, no metal detection')
+      },
+      pain:l('人工包裝每袋誤差 ± 1–3%，一天 50 噸的廠一年等於多送出約 1–3 噸飼料。無金屬檢測易導致客訴退貨，嚴重時影響出口資格。',
+        'Manual bagging ±1–3% per bag. A 50t/day plant gives away 1–3 extra tons/year. No metal detection risks export disqualification.'),
+      damageType:'dissolved',
+      device:l('自動計量包裝系統','Automated Weighing & Packing System'),
+      lossRate:0.02,
+      compareUnit:l('%包裝誤差','% bagging error'),
+      currentVal:function(){return '1–3'},
+      upgradeVal:function(){return '<0.2'},
+    }
+  };
+
+  var orders = {
+    fish_shrimp:['receive','storage','grind','mix','pellet','dry','pack'],
+    swine:['receive','storage','grind','mix','pellet','dry','pack'],
+    poultry:['receive','storage','grind','mix','pellet','dry','pack'],
+    cattle:['receive','storage','grind','mix','dry','pack'],
+    dog:['receive','storage','grind','mix','pellet','dry','pack'],
+    cat:['receive','storage','grind','mix','pellet','dry','pack']
+  };
+  var order = orders[animal]||orders['fish_shrimp'];
+  return order.map(function(id){return allNodes[id];});
+}
+
+function makePellets(type,isZh) {
+  var labels = {dissolved:isZh?'遇水崩解的顆粒':'Dissolved pellets in water',cracked:isZh?'龜裂破碎的顆粒':'Cracked & broken pellets',moldy:isZh?'黴變變色的顆粒':'Mold-discolored pellets'};
+  var cls = {dissolved:['dissolved','dissolved','dissolved','good','good','good','good','good'],cracked:['cracked','cracked','cracked','cracked','good','good','good','good'],moldy:['moldy','moldy','moldy','good','good','good','good','good']};
+  var arr = cls[type]||cls['cracked'];
+  var h = '<div class="pellet-row">';
+  arr.forEach(function(c){h+='<div class="pellet '+c+'"></div>';});
+  return h+'</div><div>'+labels[type]+'</div>';
+}
+
+function makeLossTypeTags(types,t) {
+  var map = {electric:'lt-electric',downtime:'lt-downtime',material:'lt-material',labor:'lt-labor'};
+  var labels = {electric:t.ltElectric,downtime:t.ltDowntime,material:t.ltMaterial,labor:t.ltLabor};
+  return types.map(function(tp){
+    return '<span class="loss-type-tag '+map[tp]+'">'+labels[tp]+'</span>';
+  }).join('');
+}
+
+var state = {lang:null,animal:null,dailyTons:null,choices:{},currentNode:0,nodes:[],submitted:false,sessionId:Date.now().toString(36)};
+
+function setProgress(pct){document.getElementById('progFill').style.width=pct+'%';}
+
+function render(){
+  var root=document.getElementById('root');
+  var t=T[state.lang||'zh'];
+  if(!state.lang){renderLang(root);setProgress(0);return;}
+  if(!state.animal){renderAnimal(root,t);setProgress(10);return;}
+  if(!state.dailyTons){renderVolume(root,t);setProgress(20);return;}
+  if(state.currentNode<state.nodes.length){renderNode(root,t);return;}
+  renderResult(root,t);
+}
+
+function renderLang(root){
+  root.innerHTML='<div class="lang-wrap"><div class="lang-logo">AgriAsia DC<br><span style="font-family:\'DM Sans\';font-size:14px;font-weight:300;color:var(--ink-soft)">正同開發</span></div><div class="lang-sub">飼料產線診斷工具 · Feed Line Diagnostic Tool</div><div class="lang-btns"><button class="lang-btn" onclick="chooseLang(\'zh\')">繁體中文</button><button class="lang-btn" onclick="chooseLang(\'en\')">English</button></div><div style="margin-top:40px;font-size:11px;color:var(--ink-soft);text-align:center">智慧農漁週 2026 · Taiwan Smart Agri Week</div></div>';
+}
+
+function renderAnimal(root,t){
+  var cards='';
+  animalKeys.forEach(function(k,i){
+    var sel=state.animal===k?' selected':'';
+    cards+='<div class="animal-card'+sel+'" onclick="chooseAnimal(\''+k+'\')"><span class="animal-icon">'+t.animalIcons[i]+'</span><div class="animal-name">'+t.animals[i]+'</div><div class="animal-type">'+t.animalTypes[i]+'</div></div>';
+  });
+  root.innerHTML='<div class="header-bar"><div class="brand">'+t.brand+'</div><div class="step-chip">'+t.step1Eye+'</div></div><div class="screen"><div class="section-eyebrow">Step 1</div><div class="section-title">'+t.step1Title+'</div><div class="section-sub">'+t.step1Sub+'</div><div class="animal-grid">'+cards+'</div><button class="btn-primary" id="btnA"'+(state.animal?'':' disabled')+' onclick="goVolume()">'+t.next+'</button></div>';
+}
+
+function renderVolume(root,t){
+  var val=state.dailyTons||'';
+  root.innerHTML='<div class="header-bar"><div class="brand">'+t.brand+'</div><div class="step-chip">'+t.step2Eye+'</div></div><div class="screen"><div class="section-eyebrow">Step 2</div><div class="section-title">'+t.step2Title+'</div><div class="section-sub">'+t.step2Sub+'</div><div class="vol-group"><div class="vol-label">'+(state.lang==='zh'?'每日飼料產量':'Daily production volume')+'</div><div class="vol-input-row"><input class="vol-input" type="number" min="1" max="9999" placeholder="50" id="volIn" value="'+val+'" oninput="volChanged(this.value)"><span class="vol-unit">'+t.tonPerDay+'</span></div><div class="vol-hint">'+t.volHint+'</div></div><button class="btn-primary" id="btnV"'+(state.dailyTons?'':' disabled')+' onclick="startSim()">'+t.startSim+'</button><button class="btn-ghost" onclick="backToAnimal()">'+t.back+'</button></div>';
+}
+
+function renderNode(root,t){
+  var node=state.nodes[state.currentNode];
+  var total=state.nodes.length;
+  setProgress(20+Math.round((state.currentNode/total)*70));
+  var chosen=state.choices[node.id];
+  var isLast=state.currentNode===total-1;
+  var price=getPrice(state.animal,state.lang==='zh');
+  var tons=state.dailyTons;
+
+  // Build options — gain badge on A only shown AFTER user has chosen
+  var opts='';
+  ['a','b'].forEach(function(k){
+    var o=k==='a'?node.optA:node.optB;
+    var sel=chosen===k?' selected':'';
+    // Only reveal the gain badge on A after the user has made a choice
+    var badge=(k==='a'&&chosen)?'<div class="gain-badge">⬆ '+o.gainPct+'% '+o.gainType+'</div>':'';
+    opts+='<div class="option-card'+sel+'" onclick="chooseOption(\''+node.id+'\',\''+k+'\')">';
+    opts+='<div class="option-title">'+o.title+'</div>';
+    // Show desc only after user has made a choice
+    if(chosen) opts+='<div class="option-desc">'+o.desc+'</div>';
+    opts+=badge;
+    opts+='</div>';
+  });
+
+  var fb='';
+  if(chosen){
+    var lossVal=tons*price*node.lossRate*365;
+    var gainVal=tons*price*node.optA.gainPct/100*365;
+    if(chosen==='b'){
+      // Compare row
+      var cmp='<div class="compare-row"><div class="compare-box current"><div class="cb-label">'+t.currentLabel+'</div><div class="cb-val">'+node.currentVal()+'</div><div class="cb-unit">'+node.compareUnit+'</div></div><div class="compare-arrow">→</div><div class="compare-box upgraded"><div class="cb-label">'+t.upgradedLabel+'</div><div class="cb-val">'+node.upgradeVal()+'</div><div class="cb-unit">'+node.compareUnit+'</div></div></div>';
+      fb='<div class="feedback warn">';
+      fb+='<div class="fb-title">'+t.badFbTitle+'</div>';
+      fb+=makeLossTypeTags(node.lossTypes,t);
+      fb+='<p>'+node.pain+'</p>';
+      fb+=cmp;
+      fb+='<div class="gain-pill">'+t.gainPrefix+' +'+fmt(gainVal,state.lang==='zh')+' 萬/年</div>';
+      fb+='<div class="damage-visual"><div class="dv-label">'+t.damageLabel+'</div>'+makePellets(node.damageType,state.lang==='zh')+'</div>';
+      fb+='</div>';
+    } else {
+      fb='<div class="feedback ok"><div class="fb-title">'+t.goodFb+'</div><p>'+t.goodFbDesc+'</p></div>';
+    }
+    fb+='<button class="btn-primary" onclick="nextNode()">'+(isLast?t.seeResult:t.nextNode)+'</button>';
+  }
+
+  var chip=(state.lang==='zh'?'節點':'Node')+' '+(state.currentNode+1)+' / '+total;
+  root.innerHTML='<div class="header-bar"><div class="brand">'+t.brand+'</div><div class="step-chip">'+chip+'</div></div><div class="screen"><div class="step-node-label"><div class="node-num">'+(state.currentNode+1)+'</div><div class="node-name">'+node.name+'</div></div><div class="section-title" style="font-size:20px;margin-bottom:16px">'+t.nodeQ+'</div><div class="options-list">'+opts+'</div>'+fb+'</div>';
+}
+
+function renderResult(root,t){
+  setProgress(100);
+  var isZh=state.lang==='zh';
+  var price=getPrice(state.animal,isZh);
+  var tons=state.dailyTons;
+  var badNodes=state.nodes.filter(function(n){return state.choices[n.id]==='b';});
+  var goodNodes=state.nodes.filter(function(n){return state.choices[n.id]==='a';});
+  var score=Math.max(0,Math.round(100-badNodes.length*(100/state.nodes.length)*1.1));
+  var scoreColor=score>=75?'#1a6b4a':score>=50?'#c8760a':'#c0392b';
+  var scoreDesc=score>=80?t.scoreGood:score>=55?t.scoreMid:t.scoreBad;
+  var circum=2*Math.PI*48;
+  var dash=circum*(1-score/100);
+
+  // Total potential gain from bad nodes
+  var totalGain=0;
+  badNodes.forEach(function(n){totalGain+=tons*price*n.optA.gainPct/100*365;});
+  var totalLoss=0;
+  badNodes.forEach(function(n){totalLoss+=tons*price*n.lossRate*365;});
+
+  var issues='';
+  state.nodes.forEach(function(n){
+    var bad=state.choices[n.id]==='b';
+    var lossVal=tons*price*n.lossRate*365;
+    var gainVal=tons*price*n.optA.gainPct/100*365;
+    issues+='<div class="issue-card '+(bad?'has-problem':'no-problem')+'">';
+    issues+='<div class="issue-row"><div class="issue-node">'+n.name+'</div><div class="issue-status '+(bad?'bad':'good')+'">'+(bad?t.statusBad:t.statusOk)+'</div></div>';
+    if(bad){
+      issues+='<div style="margin:4px 0">'+makeLossTypeTags(n.lossTypes,t)+'</div>';
+      issues+='<div class="issue-gain">⬆ '+t.gainPrefix+' +'+fmt(gainVal,isZh)+(isZh?' 萬':' k')+' '+t.perYear+'</div>';
+      issues+='<div class="issue-loss">'+t.lossPrefix+' '+fmt(lossVal,isZh)+(isZh?' 萬':' k')+' '+t.perYear+'</div>';
+    } else {
+      issues+='<div class="issue-detail" style="color:var(--green);font-size:11px;margin-top:4px">✓ '+t.goodFbDesc+'</div>';
+    }
+    issues+='</div>';
+  });
+
+  var totalBlock='';
+  if(badNodes.length>0){
+    totalBlock='<div class="total-box gain-box"><div class="tl-label">'+t.potentialGainLabel+'</div><div class="tl-amount">+'+fmt(totalGain,isZh)+'</div><div class="tl-unit">'+t.gainUnit+'</div></div>';
+  }
+
+  var ctaBlock=!state.submitted
+    ?'<div class="cta-box"><div class="cta-title">'+t.ctaTitle+'</div><div class="cta-sub">'+t.ctaSub+'</div><input class="cta-form-field" type="text" id="fName" placeholder="'+t.namePh+'"><input class="cta-form-field" type="text" id="fCo" placeholder="'+t.companyPh+'"><input class="cta-form-field" type="tel" id="fPhone" placeholder="'+t.phonePh+'"><button class="btn-cta" onclick="submitForm()">'+t.submit+'</button><div class="privacy-note">'+t.privacy+'</div></div>'
+    :'<div class="submitted-box"><div class="s-icon">✅</div><div class="s-title">'+t.submittedTitle+'</div><div class="s-sub">'+t.submittedSub+'</div></div>';
+
+  root.innerHTML='<div class="header-bar"><div class="brand">'+t.brand+'</div><div class="step-chip">'+t.resultEye+'</div></div><div class="screen"><div class="section-eyebrow">'+t.resultEye+'</div><div class="section-title">'+t.resultTitle+'</div><div class="score-display"><div class="score-ring-wrap"><svg width="120" height="120" viewBox="0 0 120 120"><circle cx="60" cy="60" r="48" fill="none" stroke="var(--border)" stroke-width="8"/><circle cx="60" cy="60" r="48" fill="none" stroke="'+scoreColor+'" stroke-width="8" stroke-dasharray="'+circum.toFixed(2)+'" stroke-dashoffset="'+dash.toFixed(2)+'" stroke-linecap="round"/></svg><div class="score-number"><div class="score-num" style="color:'+scoreColor+'">'+score+'</div><div class="score-lbl">'+t.scoreLabel+'</div></div></div><div class="score-desc">'+scoreDesc+'</div></div>'+totalBlock+'<div class="result-section"><div class="result-section-title">'+t.issuesTitle+'</div>'+issues+'</div>'+ctaBlock+'<button class="btn-ghost" onclick="doRestart()">'+t.restart+'</button></div>';
+}
+
+function chooseLang(lang){state.lang=lang;render();}
+
+function chooseAnimal(k){
+  state.animal=k;
+  document.querySelectorAll('.animal-card').forEach(function(c){c.classList.remove('selected');});
+  var all=document.querySelectorAll('.animal-card');
+  all[animalKeys.indexOf(k)].classList.add('selected');
+  var btn=document.getElementById('btnA');
+  if(btn)btn.disabled=false;
+}
+
+function goVolume(){if(state.animal)render();}
+function backToAnimal(){state.dailyTons=null;state.animal=null;render();}
+
+function volChanged(v){
+  var n=parseInt(v,10);
+  state.dailyTons=(n>0)?n:null;
+  var btn=document.getElementById('btnV');
+  if(btn)btn.disabled=!state.dailyTons;
+}
+
+function startSim(){
+  var el=document.getElementById('volIn');
+  if(!el)return;
+  var v=parseInt(el.value,10);
+  if(!v||v<=0)return;
+  state.dailyTons=v;
+  state.nodes=getNodes(state.animal,state.lang);
+  state.choices={};
+  state.currentNode=0;
+  render();
+  logEvent('start');
+}
+
+function chooseOption(nodeId,optId){
+  state.choices[nodeId]=optId;
+  render();
+  logEvent('choice',{node:nodeId,option:optId});
+}
+
+function nextNode(){state.currentNode++;render();}
+
+function submitForm(){
+  var name=((document.getElementById('fName')||{}).value||'').trim();
+  var co=((document.getElementById('fCo')||{}).value||'').trim();
+  var phone=((document.getElementById('fPhone')||{}).value||'').trim();
+  if(!name||!co||!phone){alert(state.lang==='zh'?'請填寫所有欄位':'Please fill in all fields');return;}
+  state.submitted=true;
+  var payload={sessionId:state.sessionId,timestamp:new Date().toISOString(),type:'lead',lang:state.lang,animal:state.animal,dailyTons:state.dailyTons,choices:JSON.stringify(state.choices),score:Math.max(0,Math.round(100-Object.keys(state.choices).filter(function(k){return state.choices[k]==='b';}).length*(100/state.nodes.length)*1.1)),name:name,company:co,phone:phone};
+  sendToSheets(payload);
+  render();
+}
+
+function doRestart(){state.animal=null;state.dailyTons=null;state.choices={};state.currentNode=0;state.nodes=[];state.submitted=false;render();}
+
+function sendToSheets(data){
+  if(!SHEETS_URL||SHEETS_URL.indexOf('YOUR_GOOGLE')!==-1)return;
+  try{fetch(SHEETS_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});}catch(e){}
+}
+
+function logEvent(ev,extra){
+  var data={sessionId:state.sessionId,timestamp:new Date().toISOString(),type:'analytics',lang:state.lang,animal:state.animal,dailyTons:state.dailyTons,event:ev};
+  if(extra){Object.keys(extra).forEach(function(k){data[k]=extra[k];});}
+  sendToSheets(data);
+}
+
+render();
+</script>
+</body>
+</html>
